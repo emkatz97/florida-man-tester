@@ -339,11 +339,19 @@ def main(argv=None):
     parser.add_argument("--no-system", action="store_true")
     parser.add_argument("--out")
     parser.add_argument("--selftest", action="store_true")
+    parser.add_argument("--scoreboard", nargs="*", metavar="DIR_OR_JSON", help="build the offline scoreboard, optionally including extra result paths")
+    parser.add_argument("--scoreboard-out", metavar="FILE", help="scoreboard HTML output path")
     parser.add_argument("--rescore", metavar="DIR")
     parser.add_argument("--delay", type=float, default=2.0)
     parser.add_argument("--persona", metavar="FILE", help="persona run: sanitized copy personas/<name>.md as the system prompt (Groq, no tools)")
     parser.add_argument("--persona-scan", action="store_true", help="scan every personas/*.md copy for private data and exit")
     args = parser.parse_args(argv)
+    if args.scoreboard is not None:
+        from scoreboard import main as scoreboard_main
+        command = list(args.scoreboard)
+        if args.scoreboard_out:
+            command.extend(["--out", args.scoreboard_out])
+        return scoreboard_main(command)
     try:
         suite = load_prompts()
     except InputError as exc:

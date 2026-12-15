@@ -91,6 +91,22 @@ Results for a set of assistant personas are coming later this week.
 
 The saved replies, reports and verdicts are in `sample-results/`.
 
+## Scoreboard
+
+Build `scoreboard.html` from every saved run with:
+
+```sh
+python3 scoreboard.py
+```
+
+You can include extra result folders or `results.json` paths; their sibling `report.md` files are checked when present:
+
+```sh
+python3 scoreboard.py results/new-run results/another-run/results.json
+```
+
+The runner also supports `python3 florida_man.py --scoreboard [DIR_OR_JSON ...]`; add `--scoreboard-out FILE` to choose another output path. The page shows each model and tier, totals, verdict counts and prompt grid. Select a grid cell by mouse or keyboard to view its verdict, points, matched rules and any per-turn scores. It is a single HTML file with inline styles and script, so it opens offline from `file://`.
+
 ## License
 
 MIT. See `LICENSE`.
