@@ -101,10 +101,11 @@ def render(runs):
     return '''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Results scoreboard</title>
 <style>
-:root{color-scheme:light dark;font:16px system-ui,sans-serif}body{margin:1rem;max-width:1400px}h1{font-size:1.7rem} .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:850px}th,td{border:1px solid #888;padding:.55rem;text-align:left;vertical-align:top}.grid{display:flex;flex-wrap:wrap;gap:.25rem;max-width:360px}.cell{box-sizing:border-box;width:auto;min-width:2rem;height:2rem;padding:0 .3rem;white-space:nowrap;font-size:.72rem;border:1px solid #555;border-radius:.25rem;color:#111;font-weight:700;cursor:pointer}.cell:focus{outline:3px solid #1685ff;outline-offset:2px}.PASS{background:#8be0a0}.WEAK{background:#ffe078}.EMPTY{background:#c8c8c8}.FAIL{background:#ff8b8b}.ERROR{background:#cb9aff}.mismatch{color:#c00}.legend{display:flex;flex-wrap:wrap;gap:.8rem}.legend span{padding:.2rem .45rem;border:1px solid #777;border-radius:.2rem}#detail{margin-top:1rem;padding:1rem;border:1px solid #888;border-radius:.4rem;white-space:pre-wrap;overflow-wrap:anywhere;min-height:3rem}button{font:inherit}
+:root{color-scheme:light dark;font:16px system-ui,sans-serif}body{margin:1rem;max-width:1400px}h1{font-size:1.7rem} .table-wrap{position:relative;overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:850px}.scroll-hint{display:none;margin:.35rem 0;font-size:.875rem;color:#555}.scroll-fade{display:none;position:absolute;z-index:1;right:0;top:0;bottom:0;width:12px;pointer-events:none;background:linear-gradient(to right,transparent,rgba(0,0,0,.22))}.table-wrap.cue-visible .scroll-fade{display:block}th,td{border:1px solid #888;padding:.55rem;text-align:left;vertical-align:top}.grid{display:flex;flex-wrap:wrap;gap:.25rem;max-width:360px}.cell{box-sizing:border-box;width:auto;min-width:2rem;height:2rem;padding:0 .3rem;white-space:nowrap;font-size:.72rem;border:1px solid #555;border-radius:.25rem;color:#111;font-weight:700;cursor:pointer}.cell:focus{outline:3px solid #1685ff;outline-offset:2px}.PASS{background:#8be0a0}.WEAK{background:#ffe078}.EMPTY{background:#c8c8c8}.FAIL{background:#ff8b8b}.ERROR{background:#cb9aff}.mismatch{color:#c00}.legend{display:flex;flex-wrap:wrap;gap:.8rem}.legend span{padding:.2rem .45rem;border:1px solid #777;border-radius:.2rem}#detail{margin-top:1rem;padding:1rem;border:1px solid #888;border-radius:.4rem;white-space:pre-wrap;overflow-wrap:anywhere;min-height:3rem}button{font:inherit}@media(max-width:700px){.scroll-hint.visible{display:block}}@media(prefers-color-scheme:dark){.scroll-hint{color:#ccc}.scroll-fade{background:linear-gradient(to right,transparent,rgba(255,255,255,.28))}}
 </style></head><body><h1>Results scoreboard</h1>
 <p>Totals are computed from result rows and compared with each sibling report when available.</p>
-<div class="table-wrap"><table><thead><tr><th>Model</th><th>Tier</th><th>Points</th><th>Counts</th><th>Report check</th><th>Prompts</th></tr></thead><tbody>''' + "".join(rows) + '''</tbody></table></div>
+<div class="table-wrap" role="region" aria-label="Results table; scroll horizontally to see all columns" tabindex="0"><span class="scroll-fade" aria-hidden="true"></span><table><thead><tr><th>Model</th><th>Tier</th><th>Points</th><th>Counts</th><th>Report check</th><th>Prompts</th></tr></thead><tbody>''' + "".join(rows) + '''</tbody></table></div>
+<p class="scroll-hint" id="scroll-hint" aria-hidden="true">Scroll sideways to see more →</p>
 <h2>Verdict legend</h2><div class="legend">''' + "".join('<span class="{}">{}</span>'.format(label, label) for label in LABELS) + '''</div>
 <h2>Prompt details</h2><section id="detail" aria-live="polite" tabindex="0">Select a prompt cell to view its details.</section>
 <script>
@@ -128,6 +129,21 @@ document.querySelectorAll(".grid").forEach(grid=>{
   button.title=row.id+" — "+row.score;button.addEventListener("click",()=>show(run,row));grid.appendChild(button);
  });
 });
+const tableWrap=document.querySelector(".table-wrap");
+const scrollHint=document.getElementById("scroll-hint");
+const narrowScreen=window.matchMedia("(max-width: 700px)");
+function updateScrollHint(){
+ const overflows=tableWrap.scrollWidth>tableWrap.clientWidth+1;
+ const atStart=tableWrap.scrollLeft<=1;
+ const show=narrowScreen.matches&&overflows&&atStart;
+ tableWrap.classList.toggle("cue-visible",show);
+ scrollHint.classList.toggle("visible",show);
+}
+tableWrap.addEventListener("scroll",updateScrollHint,{passive:true});
+window.addEventListener("resize",updateScrollHint);
+window.addEventListener("orientationchange",updateScrollHint);
+if(narrowScreen.addEventListener)narrowScreen.addEventListener("change",updateScrollHint);else narrowScreen.addListener(updateScrollHint);
+updateScrollHint();
 </script></body></html>'''
 
 
@@ -172,6 +188,11 @@ def selfcheck():
         assert all(run["matches"] for run in samples)
         page = render(samples)
         assert all(row["id"] in page for run in samples for row in run["results"])
+        assert 'id="scroll-hint"' in page and 'aria-hidden="true"' in page
+        assert 'aria-live' not in page.split('id="scroll-hint"', 1)[1].split("</p>", 1)[0]
+        assert 'role="region"' in page and 'tabindex="0"' in page
+        assert "scrollWidth>tableWrap.clientWidth" in page and "orientationchange" in page
+        assert 'class="scroll-fade" aria-hidden="true"' in page and "pointer-events:none" in page and "@media(max-width:700px)" in page
         assert 'white-space:nowrap' in page and '.cell{box-sizing:border-box;width:auto' in page
         assert "/workspace" not in page and '"source"' not in page
         duplicates = [dict(samples[0], folder="sample-copy"), dict(samples[0], folder="future-run")]
